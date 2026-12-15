@@ -1,0 +1,7 @@
+# Pinned: the image is built the same on every host (amd64 and arm64 wheels)
+sherpa-onnx==2.0.4
+sherpa-onnx-core==2.0.4
+# decodes voice messages and other audio files in memory (the FFmpeg libraries are inside the wheel)
+av==14.2.0
+huggingface-hub==1.33.0
+numpy==2.5.4

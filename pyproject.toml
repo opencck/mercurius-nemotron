@@ -1,0 +1,30 @@
+[project]
+name = "mercurius-nemotron"
+version = "0.1.0"
+description = "Speech to text on this host for the Mercurius agent: a streaming model (Nemotron 3.5 ASR) behind an HTTP API and a WebSocket"
+license = "MIT"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S"]
+ignore = ["S104"]  # the service listens on all addresses of its container
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "S105", "S106"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+files = ["mercurius_nemotron"]
+
+[[tool.mypy.overrides]]
+module = ["sherpa_onnx", "huggingface_hub", "av"]
+ignore_missing_imports = true
