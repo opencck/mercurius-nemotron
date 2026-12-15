@@ -75,6 +75,8 @@ def test_close_is_answered():
     [frame(2, b"x" * 1001)],
     [frame(2, b"x" * 600, fin=False), frame(0, b"x" * 600)],
     [frame(2, b"abcdef")[:5]],
+    # empty fragments without end
+    [frame(2, b"", fin=False)] + [frame(0, b"", fin=False)] * 300,
 ])
 def test_broken_frames(frames):
     ws, _ = socket_of(*frames)

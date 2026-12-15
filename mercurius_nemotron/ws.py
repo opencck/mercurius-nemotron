@@ -11,6 +11,8 @@ from io import BufferedIOBase
 
 _GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"
 _TEXT, _BINARY, _CLOSE, _PING, _PONG = 0x1, 0x2, 0x8, 0x9, 0xA
+# empty fragments cost no bytes of the limit: their number is bounded as well
+_FRAGMENTS = 256
 
 
 class ProtocolError(Exception):
@@ -69,6 +71,8 @@ class WebSocket:
                 raise ProtocolError("an unknown frame")
             parts.append(payload)
             size += length
+            if len(parts) > _FRAGMENTS:
+                raise ProtocolError("a message in too many fragments")
             if fin:
                 data = b"".join(parts)
                 return data.decode("utf-8", "replace") if kind == _TEXT else data
