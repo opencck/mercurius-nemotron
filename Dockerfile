@@ -9,7 +9,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     HOME=/tmp \
     HF_HOME=/models/hub \
-    HF_HUB_DISABLE_TELEMETRY=1
+    HF_HUB_DISABLE_TELEMETRY=1 \
+    HF_HUB_DISABLE_PROGRESS_BARS=1
 COPY requirements.txt /app/requirements.txt
 RUN pip install -r /app/requirements.txt \
     && useradd --system --uid 10080 --home /models nemotron \
