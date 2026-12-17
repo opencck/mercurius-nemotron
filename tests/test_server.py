@@ -6,7 +6,7 @@ import uuid
 import pytest
 
 from mercurius_nemotron.config import Settings
-from mercurius_nemotron.recognizer import AudioError, NotReady, Result, TimedOut
+from mercurius_nemotron.recognizer import AudioError, NotReady, Result, TimedOut, Word
 from mercurius_nemotron.server import make_server
 
 TOKEN = "t" * 24
@@ -26,7 +26,7 @@ class FakeRecognizer:
         self.calls.append((data, language))
         if self.raise_ is not None:
             raise self.raise_
-        return Result("Привет", "ru", 1.5)
+        return Result("Привет", "ru", 1.5, getattr(self, "words", ()))
 
 
 @pytest.fixture
@@ -104,12 +104,15 @@ def test_transcribes(env):
 
 
 def test_text_and_verbose_formats(env):
-    port, _, _ = env
+    port, fake, _ = env
     status, ctype, data = post(port, {"response_format": "text"})
     assert (status, data.decode()) == (200, "Привет")
     assert ctype.startswith("text/plain")
     status, _, data = post(port, {"response_format": "verbose_json"})
     assert json.loads(data) == {"text": "Привет", "language": "ru", "duration": 1.5}
+    fake.words = (Word("Привет", 0.1, 0.6),)
+    status, _, data = post(port, {"response_format": "verbose_json"})
+    assert json.loads(data)["words"] == [{"word": "Привет", "start": 0.1, "end": 0.6}]
     status, _, _ = post(port, {"response_format": "srt"})
     assert status == 400
 

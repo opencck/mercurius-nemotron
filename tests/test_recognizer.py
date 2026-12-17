@@ -1,10 +1,11 @@
+import json
 import threading
 
 import numpy as np
 import pytest
 
 from mercurius_nemotron.config import Settings
-from mercurius_nemotron.recognizer import AudioError, FifoGate, NotReady, Recognizer, TimedOut
+from mercurius_nemotron.recognizer import AudioError, FifoGate, NotReady, Recognizer, TimedOut, words_of
 
 TOKEN = "t" * 24
 
@@ -47,6 +48,15 @@ class FakeModel:
     def get_result(self, stream):
         return "  ".join(["слово"] * (stream.decoded // 16000)) + " "
 
+    def get_result_as_json_string(self, stream):
+        # a word of two pieces for every second decoded: "\u2581сло" at the second, "во" a third later
+        n = stream.decoded // 16000
+        tokens, times = [], []
+        for i in range(n):
+            tokens += ["\u2581сло", "во"]
+            times += [float(i), i + 0.33]
+        return json.dumps({"text": "", "tokens": tokens, "timestamps": times})
+
 
 def recognizer(env=None, **kwargs):
     model = FakeModel()
@@ -54,6 +64,16 @@ def recognizer(env=None, **kwargs):
     r = Recognizer(settings, load_model=lambda s: model, **kwargs)
     r.load()
     return r, model
+
+
+def test_a_file_gives_its_words_with_their_time():
+    r, _ = recognizer()
+    session = r.open()
+    session.feed(np.zeros(32000, dtype=np.float32))
+    assert [(w.word, w.start, w.end) for w in session.words()] == [("слово", 0.0, 1.0), ("слово", 1.0, 1.63)]
+    words = words_of(["\u2581при", "вет", "\u2581мир", " ", 5], [0.0, 0.2, 0.8, 0.9, 1.0])
+    assert [(w.word, w.start, w.end) for w in words] == [("привет", 0.0, 0.8), ("мир", 0.8, 1.1)]
+    assert words_of([], []) == ()
 
 
 def pcm(seconds):

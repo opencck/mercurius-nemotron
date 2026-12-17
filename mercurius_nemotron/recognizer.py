@@ -7,6 +7,7 @@ The decoding of all sessions goes through one lock: the model is one, and the st
 from __future__ import annotations
 
 import io
+import json
 import logging
 import os
 import re
@@ -44,10 +45,20 @@ class TimedOut(RuntimeError):
 
 
 @dataclass(frozen=True)
+class Word:
+    """A word with its time (seconds from the start of the sound), for telling who said it."""
+
+    word: str
+    start: float
+    end: float
+
+
+@dataclass(frozen=True)
 class Result:
     text: str
     language: str | None
     seconds: float
+    words: tuple[Word, ...] = ()
 
 
 class FifoGate:
@@ -131,6 +142,28 @@ def silence(seconds: float) -> Any:
     return np.zeros(int(SAMPLE_RATE * seconds), dtype=np.float32)
 
 
+def words_of(tokens: list[Any], times: list[Any]) -> tuple[Word, ...]:
+    """Words from the pieces of a BPE model: a piece that starts with a space (\u2581) starts a word; a word ends
+    where the next one starts, or a little after its last piece."""
+    found: list[list[Any]] = []
+    for token, at in zip(tokens, times, strict=False):
+        if not isinstance(token, str) or not isinstance(at, int | float):
+            continue
+        piece = token.replace("\u2581", " ")
+        if piece.strip() == "":
+            continue
+        if piece.startswith(" ") or not found:
+            found.append([piece.strip(), float(at), float(at)])
+        else:
+            found[-1][0] += piece.strip()
+            found[-1][2] = float(at)
+    words = []
+    for i, (word, start, last) in enumerate(found):
+        end = found[i + 1][1] if i + 1 < len(found) else last + 0.3
+        words.append(Word(word, round(start, 2), round(max(end, start + 0.05), 2)))
+    return tuple(words)
+
+
 def _clean(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
@@ -171,6 +204,27 @@ class Session:
 
     def text(self) -> str:
         return _clean(str(self._model.get_result(self._stream)))
+
+    def words(self) -> tuple[Word, ...]:
+        """The words heard with their time, from the tokens and times the model gives; none where it gives none."""
+        whole = getattr(self._model, "get_result_all", None)
+        if whole is not None:
+            result = whole(self._stream)
+            tokens, times = getattr(result, "tokens", None), getattr(result, "timestamps", None)
+            if isinstance(tokens, list) and isinstance(times, list):
+                return words_of(tokens, times)
+        getter = getattr(self._model, "get_result_as_json_string", None)
+        if getter is None:
+            return ()
+        try:
+            data = json.loads(str(getter(self._stream)))
+        except ValueError:
+            return ()
+        tokens = data.get("tokens") if isinstance(data, dict) else None
+        times = data.get("timestamps") if isinstance(data, dict) else None
+        if not isinstance(tokens, list) or not isinstance(times, list):
+            return ()
+        return words_of(tokens, times)
 
     def _decode(self) -> str:
         while True:
@@ -241,6 +295,7 @@ class Recognizer:
                     raise TimedOut(self._settings.timeout)
                 session.feed(audio[at:at + _FILE_STEP])
             text = session.finish()
+            words = session.words()
         finally:
             self._gate.leave()
-        return Result(text, self.language(language), round(len(audio) / SAMPLE_RATE, 2))
+        return Result(text, self.language(language), round(len(audio) / SAMPLE_RATE, 2), words)

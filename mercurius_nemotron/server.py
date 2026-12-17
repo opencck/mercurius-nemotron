@@ -7,7 +7,8 @@ so far grows, {"type":"final","text"} after the end and {"type":"error","message
 once are bounded (503 beyond them), so are the length of a speech and the silence of the client.
 
 The request is a multipart form: file (required), model (taken and ignored: the service has one model), language,
-prompt (taken and ignored), response_format (json by default, text, verbose_json). Errors are JSON
+prompt (taken and ignored), response_format (json by default, text, verbose_json — with the words and their time
+where the model gives them). Errors are JSON
 {"error": {"message", "type"}}:
 400 — a bad form, 401 — no or a wrong token, 404 — another path, 413 — the body or the audio over the limit,
 422 — not audio, 503 — the model is not ready or the queue is full, 504 — over NEMOTRON_TIMEOUT, 500 — without
@@ -193,7 +194,11 @@ class Handler(BaseHTTPRequestHandler):
         if fmt == "text":
             self._send(200, "text/plain; charset=utf-8", result.text.encode())
         elif fmt == "verbose_json":
-            self._json(200, {"text": result.text, "language": result.language, "duration": result.seconds})
+            body: dict[str, Any] = {"text": result.text, "language": result.language, "duration": result.seconds}
+            # the words with their time, as the speech API of OpenAI gives them: who said what is glued by them
+            if result.words:
+                body["words"] = [{"word": w.word, "start": w.start, "end": w.end} for w in result.words]
+            self._json(200, body)
         else:
             self._json(200, {"text": result.text})
 
