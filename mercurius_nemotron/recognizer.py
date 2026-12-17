@@ -146,13 +146,17 @@ def words_of(tokens: list[Any], times: list[Any]) -> tuple[Word, ...]:
     """Words from the pieces of a BPE model: a piece that starts with a space (\u2581) starts a word; a word ends
     where the next one starts, or a little after its last piece."""
     found: list[list[Any]] = []
+    # a space may come as a token of its own: the next piece starts a word
+    spaced = True
     for token, at in zip(tokens, times, strict=False):
         if not isinstance(token, str) or not isinstance(at, int | float):
             continue
         piece = token.replace("\u2581", " ")
         if piece.strip() == "":
+            spaced = spaced or piece != ""
             continue
-        if piece.startswith(" ") or not found:
+        if piece.startswith(" ") or spaced or not found:
+            spaced = False
             found.append([piece.strip(), float(at), float(at)])
         else:
             found[-1][0] += piece.strip()

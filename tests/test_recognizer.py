@@ -74,6 +74,11 @@ def test_a_file_gives_its_words_with_their_time():
     words = words_of(["\u2581при", "вет", "\u2581мир", " ", 5], [0.0, 0.2, 0.8, 0.9, 1.0])
     assert [(w.word, w.start, w.end) for w in words] == [("привет", 0.0, 0.8), ("мир", 0.8, 1.1)]
     assert words_of([], []) == ()
+    # the model of the service gives the space as a token of its own before a word
+    tokens = [" ", "I", "t", " is", " ", "a", " very", " ", "ol", "d", ","]
+    words = words_of(tokens, [0.5, 0.5, 0.6, 0.7, 0.8, 0.8, 0.9, 1.3, 1.3, 1.4, 1.5])
+    assert [w.word for w in words] == ["It", "is", "a", "very", "old,"]
+    assert (words[-1].start, words[-1].end) == (1.3, 1.8)
 
 
 def pcm(seconds):
